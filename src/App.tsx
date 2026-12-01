@@ -76,6 +76,7 @@ export default function App() {
   const [notes, setNotes] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [importErrorMsg, setImportErrorMsg] = useState<string | null>(null);
 
   async function handlePhotoAndListClick() {
     await photoAndListClick(openApiKeyModal);
@@ -163,6 +164,7 @@ export default function App() {
   }
 
   async function confirmAndExecuteImport() {
+    setImportErrorMsg(null);
     await executeImport({
       onSuccess: async (addedCount) => {
         setSuccessMsg(`¡Se han importado ${addedCount} lecturas nuevas con éxito!`);
@@ -170,8 +172,7 @@ export default function App() {
         setTimeout(() => setSuccessMsg(null), 4000);
       },
       onError: (err) => {
-        setErrorMsg(err.message || 'Error al guardar las lecturas importadas.');
-        setTimeout(() => setErrorMsg(null), 4000);
+        setImportErrorMsg(err.message || 'Error al guardar las lecturas importadas.');
       },
     });
   }
@@ -228,6 +229,7 @@ export default function App() {
       </header>
       <main className="max-w-3xl mx-auto px-4 pt-6 space-y-6">
         {successMsg && <div className="bg-emerald-100 text-emerald-900 p-3 rounded-xl font-bold flex items-center space-x-2"><CheckCircle2 className="w-6 h-6"/><span>{successMsg}</span></div>}
+        {importErrorMsg && <p role="alert" className="rounded-xl bg-rose-100 p-3 font-bold text-rose-900">{importErrorMsg}</p>}
         <StorageBanner
           isPersistent={isPersistent}
           isStorageDismissed={isStorageDismissed}

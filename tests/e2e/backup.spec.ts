@@ -64,6 +64,46 @@ test('analiza sin escribir, fusiona al confirmar y no duplica al repetir el arch
   await expectSummary(page, 1, 1, 0);
 });
 
+test('al fallar la segunda escritura avisa y conserva la toma original', async ({ page }) => {
+  await page.goto('/');
+  await seedReadings(page, [original]);
+  await page.reload();
+  await loadFile(page, Buffer.from(JSON.stringify([incoming, { ...incoming, systolic: 135 }])));
+  await expectSummary(page, 2, 2, 0);
+  await page.evaluate(() => {
+    const add = IDBObjectStore.prototype.add;
+    let attempts = 0;
+    IDBObjectStore.prototype.add = function (...args: Parameters<typeof add>) {
+      if (this.name === 'readings' && ++attempts === 2) {
+        IDBObjectStore.prototype.add = add;
+        throw new DOMException('Cuota agotada en prueba', 'QuotaExceededError');
+      }
+      return add.apply(this, args);
+    };
+  });
+
+  await confirm(page).click();
+  await expect(page.getByRole('heading', { name: 'Resumen de Importación' })).toBeHidden();
+  expect(await readStoredReadings(page)).toEqual([original]);
+  await expect(page.getByRole('alert')).toContainText('Cuota agotada en prueba');
+  await page.reload();
+  expect(await readStoredReadings(page)).toEqual([original]);
+});
+
+test('exporta el backup desde el menú', async ({ page }) => {
+  await page.goto('/');
+  await seedReadings(page, [original]);
+  await page.reload();
+  await page.getByRole('button', { name: 'Más opciones', exact: true }).click();
+  const action = page.getByRole('button', { name: 'Backup (Exportar JSON)', exact: true });
+  const pending = page.waitForEvent('download');
+  await action.click();
+  const file = await pending;
+  expect(file.suggestedFilename()).toBe('Tensia-Backup.json');
+  expect(JSON.parse(await readFile(await file.path(), 'utf8'))).toEqual([original]);
+  await expect(action).toBeHidden();
+});
+
 const rejectedFiles = [
   { input: '[', message: 'El archivo no contiene un JSON válido.' },
   { input: '{}', message: 'El formato del archivo JSON no es válido (se esperaba una lista de lecturas).' },
