@@ -121,9 +121,8 @@ export default function App() {
     setIsModalOpen(true);
   }
 
-  function handleOpenEditModal(r: BloodPressureRecord) {
-    if (!r.id) return;
-    setEditingId(r.id);
+  function handleOpenEditModal(r: BloodPressureRecord, id: number) {
+    setEditingId(id);
     setSystolic(r.systolic.toString());
     setDiastolic(r.diastolic.toString());
     setPulse(r.pulse.toString());

@@ -25,6 +25,10 @@ test('el formulario vacío propone valores locales y no guarda al cancelar o con
   await page.getByRole('button', { name: 'Guardar', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Nueva Toma' })).toBeVisible();
   expect(await systolic.evaluate(input => (input as HTMLInputElement).validity.rangeOverflow)).toBe(true);
+  await systolic.evaluate(input => { (input as HTMLInputElement).form!.noValidate = true; });
+  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+  await expect(page.getByText('Sistólica entre 40 y 250.')).toBeVisible();
+  expect(await readStoredReadings(page)).toEqual([]);
   await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
   await page.reload();
   await expect(page.getByText('No hay tomas registradas.')).toBeVisible();
@@ -78,3 +82,44 @@ test('agrupa por día local y muestra en móvil una sola fila visible por toma e
   await expect(history(page).getByText(/12[123]\/80/).filter({ visible: true })).toHaveText(['123/80', '122/80', '121/80']);
   await expect(history(page).getByText(/Tarde & Noche/).filter({ visible: true })).toHaveCount(0);
 });
+
+for (const [viewport, hour, period] of [
+  [{ width: 390, height: 844 }, '12', 'Tarde'],
+  [{ width: 1280, height: 800 }, '12', 'Tarde'],
+  [{ width: 1280, height: 800 }, '08', 'Mañana'],
+] as const) {
+  test(`edita las cifras y borra la toma de ${period} a ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.clock.install({ time: new Date(`2026-11-23T${hour}:15:00Z`) });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Registrar Toma' }).click();
+    await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+    const saved = page.getByText('¡Medición guardada!');
+    await expect(saved).toBeVisible();
+    await page.clock.fastForward(3100);
+    await expect(saved).toBeHidden();
+    const [original] = await readStoredReadings(page);
+    expect(original.period).toBe(period);
+    await history(page).getByRole('button', { name: 'Editar medición' }).click();
+    await expect(page.getByLabel('Notas')).toHaveValue('');
+    await page.getByLabel('Sistólica', { exact: true }).fill('132');
+    await page.getByLabel('Diastólica', { exact: true }).fill('81');
+    await page.getByLabel('Pulso', { exact: true }).fill('64');
+    await page.getByLabel('Notas').fill('   ');
+    await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+    const updated = page.getByText('¡Medición actualizada!');
+    await expect(updated).toBeVisible();
+    await page.clock.fastForward(3100);
+    await expect(updated).toBeHidden();
+    await page.reload();
+    expect(await readStoredReadings(page)).toEqual([{ ...original, systolic: 132, diastolic: 81, pulse: 64, notes: undefined }]);
+    page.once('dialog', dialog => dialog.accept());
+    await history(page).getByRole('button', { name: 'Eliminar medición' }).click();
+    const removed = page.getByText('Medición eliminada.');
+    await expect(removed).toBeVisible();
+    await page.clock.fastForward(3100);
+    await expect(removed).toBeHidden();
+    await page.reload();
+    expect(await readStoredReadings(page)).toEqual([]);
+  });
+}
