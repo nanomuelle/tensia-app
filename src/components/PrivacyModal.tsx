@@ -27,18 +27,18 @@ export function PrivacyModal({ isOpen, onAccept, onCancel }: PrivacyModalProps) 
           <div className="bg-amber-50 p-4 rounded-2xl border border-amber-200 flex items-start space-x-3">
             <AlertTriangle className="w-6 h-6 text-amber-700 shrink-0 mt-0.5" />
             <p>
-              Al utilizar la función de foto, la imagen de tu tensiómetro se procesa temporalmente para extraer los números.
+              Al elegir una foto, Tensia envía la imagen comprimida a Google (Gemini) para extraer los números.
             </p>
           </div>
 
           <ul className="space-y-2 pl-2">
             <li className="flex items-center space-x-2">
               <Check className="w-5 h-5 text-emerald-600 shrink-0" />
-              <span>Las fotos <strong>nunca se almacenan</strong> en bases de datos ni servidores.</span>
+              <span>Tensia no guarda la foto en el dispositivo.</span>
             </li>
             <li className="flex items-center space-x-2">
               <Check className="w-5 h-5 text-emerald-600 shrink-0" />
-              <span>Tu clave de API y tus datos de tensión se quedan 100% en tu dispositivo.</span>
+              <span>La clave guardada en el dispositivo se usa para autenticar la solicitud a Google. No se envía tu historial de tomas.</span>
             </li>
             <li className="flex items-center space-x-2">
               <Check className="w-5 h-5 text-emerald-600 shrink-0" />

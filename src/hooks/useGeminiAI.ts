@@ -2,6 +2,8 @@ import { useState, useCallback } from 'react';
 import { BloodPressureReading, compressImage, analyzeBloodPressureImage } from '../services/geminiService';
 import { getGeminiApiKey } from '../services/settingsService';
 
+const PHOTO_NOTICE_VERSION = 'v2';
+
 export function useGeminiAI() {
   const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState(false);
   const [isPhotoModalOpen, setIsPhotoModalOpen] = useState(false);
@@ -16,7 +18,7 @@ export function useGeminiAI() {
       return;
     }
     const privacyAccepted = localStorage.getItem('tensia_privacy_accepted');
-    if (!privacyAccepted) {
+    if (privacyAccepted !== PHOTO_NOTICE_VERSION) {
       setIsPrivacyModalOpen(true);
       return;
     }
@@ -24,7 +26,7 @@ export function useGeminiAI() {
   }, []);
 
   const handlePrivacyAccepted = useCallback(() => {
-    localStorage.setItem('tensia_privacy_accepted', 'true');
+    localStorage.setItem('tensia_privacy_accepted', PHOTO_NOTICE_VERSION);
     setIsPrivacyModalOpen(false);
     setIsPhotoModalOpen(true);
   }, []);
