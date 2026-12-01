@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../coverage/fixture';
 import { readFile } from 'node:fs/promises';
 import type { BloodPressureRecord } from '../../src/services/db';
 

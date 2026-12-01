@@ -12,8 +12,11 @@ Tensia usa React, TypeScript, Vite y Tailwind CSS. La entrada es [`src/main.tsx`
 | `npx playwright install chromium` | Instalar el Chromium de Playwright. |
 | `npm run test:e2e` | Ejecutar las pruebas de navegador contra Vite en desarrollo. |
 | `npm run test:pwa` | Compilar y ejecutar las pruebas PWA contra preview en `127.0.0.1:4175`. |
+| `npm run test:coverage` | Combinar Node, E2E y PWA sobre `src/`; falla si una suite no pasa o si algún contador no llega al 100 %. |
 
 ## Cobertura
+
+El informe combinado se guarda en `coverage/coverage-final.json`. Para consultar los huecos sin tratar la ejecución como un control de entrega, usa `npm run test:coverage -- --report-only`. El build instrumentado de PWA es temporal y no reemplaza `dist/`.
 
 - Pruebas de Node: [AMPA y PDF](../../tests/ampa.test.ts) y [reglas de mediciones](../../tests/readings-rules.test.ts), [contrato Gemini](../../tests/gemini.test.ts) y [compartir](../../tests/share.test.ts).
 - Pruebas de navegador: [informes y accesos directos](../../tests/e2e/ampa.spec.ts), [mediciones e historial](../../tests/e2e/readings.spec.ts), [descarga y restauración JSON](../../tests/e2e/backup.spec.ts) y [transacción de importación](../../tests/e2e/readings-db.spec.ts). [Playwright](../../playwright.config.ts) arranca Vite en `127.0.0.1:4174`, usa Chromium y emula la zona `Europe/Madrid`. Las pruebas usan contextos aislados y lecturas sintéticas.

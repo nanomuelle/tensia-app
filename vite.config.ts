@@ -1,10 +1,17 @@
 import { APP_NAME } from './src/appConfig';
 import { defineConfig } from 'vite'
+import { createRequire } from 'node:module'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
+const require = createRequire(import.meta.url)
+const coverage = process.env.TENSIA_COVERAGE_DIR
+  ? [require('./scripts/coverage/instrument.cjs').coveragePlugin()]
+  : []
+
 export default defineConfig({
   plugins: [
+    ...coverage,
     react(),
     VitePWA({
       registerType: 'autoUpdate',

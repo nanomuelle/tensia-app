@@ -10,7 +10,9 @@ export default defineConfig({
     serviceWorkers: 'allow',
   },
   webServer: {
-    command: 'npm run preview -- --host 127.0.0.1 --port 4175 --strictPort',
+    command: ['npm run preview -- --host 127.0.0.1 --port 4175 --strictPort',
+      process.env.TENSIA_COVERAGE_BUILD && `--outDir "${process.env.TENSIA_COVERAGE_BUILD}"`,
+    ].filter(Boolean).join(' '),
     url: 'http://127.0.0.1:4175',
     reuseExistingServer: false,
   },

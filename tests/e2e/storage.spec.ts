@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../coverage/fixture';
 import type { Page } from '@playwright/test';
 
 type Permission = 'granted' | 'denied' | 'exception' | 'unsupported' | 'already-granted' | 'no-api';
