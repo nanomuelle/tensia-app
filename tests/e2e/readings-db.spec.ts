@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../coverage/fixture';
 import { readStoredReadings, seedReadings } from './helpers/indexedDb';
 import type { BloodPressureRecord } from '../../src/services/db';
 
@@ -25,6 +25,46 @@ test('actualiza la base v1 sin cambiar las tomas y permite guardar ajustes en v2
   await page.getByRole('button', { name: 'Configurar Clave API de Gemini' }).click();
   await expect(page.getByLabel('Clave de API', { exact: true })).toHaveValue('clave-sintética');
   expect(await readStoredReadings(page)).toEqual([original]);
+});
+
+test('descarta filas no válidas y una actualización sin fecha conserva la franja', async ({ page }) => {
+  await page.goto('/');
+  const original = {
+    id: 8, systolic: 120, diastolic: 80, pulse: 70, timestamp: '2026-11-23T08:00:00.000Z',
+    period: 'Mañana' as const,
+  };
+  await seedReadings(page, [original]);
+  const result = await page.evaluate(async url => {
+    const { analyzeJsonImport, persistImportedRecords, updateReading } =
+      await import(url) as typeof import('../../src/services/readingsService');
+    const invalid = await analyzeJsonImport('[null,42]');
+    const written = await persistImportedRecords([]);
+    await updateReading(8, { notes: 'Nota nueva' });
+    return { invalid, written };
+  }, '/src/services/readingsService.ts');
+  expect(result.invalid).toMatchObject({ totalInFile: 2, invalidCount: 2, newValidRecords: [] });
+  expect(result.written).toBe(0);
+  expect(await readStoredReadings(page)).toEqual([{ ...original, notes: 'Nota nueva' }]);
+});
+
+test('el importador legado rechaza una raíz no válida antes de reemplazar filas', async ({ page }) => {
+  await page.goto('/');
+  const original = {
+    id: 8, systolic: 120, diastolic: 80, pulse: 70, timestamp: '2026-11-23T08:00:00.000Z',
+    period: 'Mañana' as const,
+  };
+  await seedReadings(page, [original]);
+  const attempt = (json: string) => page.evaluate(async ({ json, url }) => {
+    const { importDatabaseFromJson } = await import(url) as typeof import('../../src/db');
+    return importDatabaseFromJson(json);
+  }, { json, url: '/src/db.ts' });
+  await expect(attempt('{}')).rejects.toThrow('El formato del archivo JSON no es válido.');
+  expect(await readStoredReadings(page)).toEqual([original]);
+  const replacement = { ...original, id: 999, systolic: 133 };
+  expect(await attempt(JSON.stringify([replacement]))).toBe(1);
+  const rows = await readStoredReadings(page);
+  expect(rows).toEqual([{ ...replacement, id: expect.any(Number) }]);
+  expect(rows[0].id).not.toBe(replacement.id);
 });
 
 test('si falla la segunda escritura de una importación revierte la primera y mantiene las tomas anteriores', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../coverage/fixture';
 import { readStoredReadings, seedReadings } from './helpers/indexedDb';
 import type { BloodPressureRecord } from '../../src/services/db';
 
@@ -24,6 +24,58 @@ test('un perfil local ilegible muestra un aviso sin cambiar las tomas', async ({
   await report.getByRole('button', { name: 'Cerrar' }).click();
   await expect(report).toBeHidden();
   expect(await readStoredReadings(page)).toEqual([reading]);
+});
+
+test('si falla leer el historial avisa y no permite descargar un informe incompleto', async ({ page }) => {
+  await page.evaluate(() => {
+    const open = IDBIndex.prototype.openCursor;
+    IDBIndex.prototype.openCursor = function (...args: Parameters<typeof open>) {
+      if (this.name === 'timestamp' && this.objectStore.name === 'readings') {
+        throw new DOMException('Historial no disponible', 'InvalidStateError');
+      }
+      return open.apply(this, args);
+    };
+  });
+  const downloads: string[] = [];
+  page.on('download', file => downloads.push(file.suggestedFilename()));
+  await page.getByRole('button', { name: 'PDF', exact: true }).click();
+  const report = page.getByRole('dialog', { name: 'Informe de lecturas de presión arterial' });
+  await expect(report.getByRole('alert')).toHaveText('No se pudieron cargar las lecturas.');
+  await expect(report.getByRole('button', { name: 'Generar y descargar PDF' })).toBeDisabled();
+  expect(downloads).toEqual([]);
+  expect(await readStoredReadings(page)).toEqual([reading]);
+});
+
+test('un guardado de perfil atrasado no reemplaza el resultado de la revisión más reciente', async ({ page }) => {
+  await page.getByRole('button', { name: 'PDF', exact: true }).click();
+  const report = page.getByRole('dialog', { name: 'Informe de lecturas de presión arterial' });
+  const name = report.getByLabel('Nombre', { exact: true });
+  await expect(name).toBeEnabled();
+  await name.evaluate(input => {
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (...args: Parameters<typeof put>) {
+      if (this.name === 'settings' && args[0]?.key === 'ampa_report_profile' &&
+          JSON.parse(args[0].value).name === 'Intermedio fallido') {
+        throw new DOMException('Escritura anterior fallida', 'QuotaExceededError');
+      }
+      return put.apply(this, args);
+    };
+    for (const value of ['Primera revisión', 'Intermedio fallido', 'Última revisión']) {
+      set.call(input, value);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  });
+  const storedName = () => page.evaluate(async url => {
+    const { getAmpaProfile } = await import(url) as typeof import('../../src/services/settingsService');
+    return (await getAmpaProfile())?.name;
+  }, '/src/services/settingsService.ts');
+  await expect.poll(storedName).toBe('Última revisión');
+  await expect(report.getByRole('alert')).toHaveCount(0);
+  await report.getByRole('button', { name: 'Cerrar' }).click();
+  await page.reload();
+  await page.getByRole('button', { name: 'PDF', exact: true }).click();
+  await expect(name).toHaveValue('Última revisión');
 });
 
 test('avisa si no puede guardar las preferencias y permite cerrar el informe', async ({ page }) => {

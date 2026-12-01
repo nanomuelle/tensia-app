@@ -9,7 +9,7 @@
 
 La raíz debe ser una lista. Para cada fila, el importador lee las tres cifras con `parseInt` y verifica los [rangos de mediciones](mediciones.md) y que la fecha sea interpretable. Convierte la fecha a ISO y recorta las notas de texto. Compara sistólica, diastólica, pulso, instante normalizado y nota (ausente y vacía se tratan igual) tanto con la base local como con las filas válidas anteriores del archivo.
 
-Al confirmar, añade solo las tomas nuevas válidas en una transacción; no borra ni sobrescribe las anteriores. No reutiliza el identificador ni la franja del archivo: asigna un ID nuevo y recalcula la franja según la hora local. Un archivo ilegible, un JSON mal formado o una raíz que no es una lista genera un aviso. El análisis y la escritura son locales; la copia descargada contiene datos de salud en texto legible.
+Al confirmar, añade solo las tomas nuevas válidas en una transacción; no borra ni sobrescribe las anteriores. No reutiliza el identificador ni la franja del archivo: asigna un ID nuevo y recalcula la franja según la hora local. Un archivo ilegible, un JSON mal formado o una raíz que no es una lista genera un aviso. Si falla la escritura, se revierte la importación completa y aparece un aviso visible en la pantalla principal. El análisis y la escritura son locales; la copia descargada contiene datos de salud en texto legible.
 
 ## Código y verificación
 

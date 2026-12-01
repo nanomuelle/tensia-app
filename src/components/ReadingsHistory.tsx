@@ -5,17 +5,20 @@ import type { BloodPressureRecord } from '../services/db';
 
 export interface ReadingsHistoryProps {
   readings: BloodPressureRecord[];
-  onEdit: (reading: BloodPressureRecord) => void;
+  onEdit: (reading: BloodPressureRecord, id: number) => void;
   onDelete: (id: number) => void;
   onAddNew?: () => void;
 }
 
 export const ReadingsHistory: React.FC<ReadingsHistoryProps> = ({
   readings,
-  onEdit,
+  onEdit: onEditWithId,
   onDelete,
   onAddNew,
 }) => {
+  const onEdit = (reading: BloodPressureRecord) => {
+    if (reading.id) onEditWithId(reading, reading.id);
+  };
   const grouped = useMemo(() => {
     const map: { [key: string]: BloodPressureRecord[] } = {};
     readings.forEach((r) => {

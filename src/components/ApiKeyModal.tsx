@@ -5,7 +5,7 @@ import { useApiKey } from '../hooks/useApiKey';
 interface ApiKeyModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSaved?: () => void;
+  onSaved: () => void;
 }
 
 export function ApiKeyModal({ isOpen, onClose, onSaved }: ApiKeyModalProps) {
@@ -42,7 +42,7 @@ export function ApiKeyModal({ isOpen, onClose, onSaved }: ApiKeyModalProps) {
     e.preventDefault();
     const success = await saveApiKey();
     if (success) {
-      if (onSaved) onSaved();
+      onSaved();
       onClose();
     }
   }
@@ -50,7 +50,7 @@ export function ApiKeyModal({ isOpen, onClose, onSaved }: ApiKeyModalProps) {
   async function handleRemove() {
     if (window.confirm('¿Eliminar la clave guardada?')) {
       const removed = await removeApiKey();
-      if (removed && onSaved) onSaved();
+      if (removed) onSaved();
     }
   }
 
@@ -72,7 +72,7 @@ export function ApiKeyModal({ isOpen, onClose, onSaved }: ApiKeyModalProps) {
           <div>
             <label htmlFor="gemini-api-key" className="font-bold block mb-2">Clave de API</label>
             <div className="relative flex items-center">
-              <input id="gemini-api-key" type={showKey ? 'text' : 'password'} value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder="AIzaSy..." className="w-full text-lg font-mono p-4 pr-14 bg-slate-50 border-2 border-slate-300 rounded-2xl min-h-[56px]" />
+              <input id="gemini-api-key" type={showKey ? 'text' : 'password'} value={apiKey} disabled={loading} onChange={(e) => setApiKey(e.target.value)} placeholder="AIzaSy..." className="w-full text-lg font-mono p-4 pr-14 bg-slate-50 border-2 border-slate-300 rounded-2xl min-h-[56px]" />
               <button type="button" aria-label={showKey ? 'Ocultar clave' : 'Mostrar clave'} onClick={() => setShowKey(!showKey)} className="absolute right-3 p-2 min-h-[44px] min-w-[44px] flex items-center justify-center"><Eye className="w-6 h-6 text-slate-500" /></button>
             </div>
           </div>
@@ -83,11 +83,11 @@ export function ApiKeyModal({ isOpen, onClose, onSaved }: ApiKeyModalProps) {
             </div>
           )}
           <div className="flex gap-3 pt-2">
-            <button type="button" onClick={handleTest} disabled={testing || !apiKey.trim()} className="flex-1 py-4 bg-sky-100 text-sky-800 font-bold rounded-2xl min-h-[52px]">
+            <button type="button" onClick={handleTest} disabled={loading || testing || !apiKey.trim()} className="flex-1 py-4 bg-sky-100 text-sky-800 font-bold rounded-2xl min-h-[52px]">
               {testing ? 'Probando...' : 'Probar'}
             </button>
             {apiKey && (
-              <button type="button" onClick={handleRemove} className="py-4 px-6 bg-rose-50 text-rose-700 font-bold rounded-2xl min-h-[52px] flex items-center justify-center space-x-2">
+              <button type="button" onClick={handleRemove} disabled={loading} className="py-4 px-6 bg-rose-50 text-rose-700 font-bold rounded-2xl min-h-[52px] flex items-center justify-center space-x-2">
                 <Trash2 className="w-5 h-5" /><span>Borrar</span>
               </button>
             )}

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useRef, useCallback } from 'react';
 import { getGeminiApiKey, setGeminiApiKey, removeGeminiApiKey } from '../services/settingsService';
 import { testGeminiApiKey } from '../services/geminiService';
 
@@ -9,36 +9,30 @@ export interface ApiKeyTestResult {
 
 export function useApiKey() {
   const [apiKey, setApiKey] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [reading, setReading] = useState(false);
+  const pendingLoad = useRef<Promise<void> | null>(null);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<ApiKeyTestResult | null>(null);
   const [showKey, setShowKey] = useState(false);
 
-  const loadApiKey = useCallback(async () => {
-    try {
-      const val = await getGeminiApiKey();
-      setApiKey(val || '');
-      return val;
-    } catch {
-      return null;
-    }
+  const loadApiKey = useCallback(() => {
+    if (pendingLoad.current) return pendingLoad.current;
+    setReading(true);
+    pendingLoad.current = getGeminiApiKey().then(stored => {
+      setApiKey(stored || '');
+    }).finally(() => {
+      pendingLoad.current = null;
+      setReading(false);
+    });
+    return pendingLoad.current;
   }, []);
 
-  useEffect(() => {
-    loadApiKey();
-  }, [loadApiKey]);
-
-  const testKey = useCallback(async (keyToTest?: string): Promise<ApiKeyTestResult> => {
-    const key = (keyToTest !== undefined ? keyToTest : apiKey).trim();
-    if (!key) {
-      const res = { success: false, message: 'Introduce una clave de API.' };
-      setTestResult(res);
-      return res;
-    }
+  const testKey = useCallback(async (): Promise<ApiKeyTestResult> => {
     setTesting(true);
     setTestResult(null);
     try {
-      await testGeminiApiKey(key);
+      await testGeminiApiKey(apiKey);
       const res = { success: true, message: '¡Clave de API válida!' };
       setTestResult(res);
       return res;
@@ -51,9 +45,9 @@ export function useApiKey() {
     }
   }, [apiKey]);
 
-  const saveApiKey = useCallback(async (keyToSave?: string): Promise<boolean> => {
-    const key = (keyToSave !== undefined ? keyToSave : apiKey).trim();
-    setLoading(true);
+  const saveApiKey = useCallback(async (): Promise<boolean> => {
+    const key = apiKey.trim();
+    setSaving(true);
     try {
       await setGeminiApiKey(key);
       setApiKey(key);
@@ -62,7 +56,7 @@ export function useApiKey() {
       setTestResult({ success: false, message: 'Error al guardar.' });
       return false;
     } finally {
-      setLoading(false);
+      setSaving(false);
     }
   }, [apiKey]);
 
@@ -80,8 +74,7 @@ export function useApiKey() {
   return {
     apiKey,
     setApiKey,
-    loading,
-    setLoading,
+    loading: reading || saving,
     testing,
     testResult,
     setTestResult,

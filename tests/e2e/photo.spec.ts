@@ -1,6 +1,8 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../coverage/fixture';
 import type { Page } from '@playwright/test';
 import { readStoredReadings } from './helpers/indexedDb';
+
+import { configureSyntheticGeminiKey } from './helpers/photo-evolution';
 
 const key = 'clave-sintética';
 const extracted = { systolic: 132, diastolic: 81, pulse: 64 };
@@ -33,7 +35,7 @@ async function configureKey(page: Page) {
   await expect(page.getByRole('heading', { name: 'Clave API Gemini' })).toBeHidden();
 }
 
-async function choosePhoto(page: Page, source: 'cámara' | 'galería', valid = true) {
+async function choosePhoto(page: Page, source: 'cámara' | 'galería', valid = true, size?: [number, number]) {
   const input = source === 'cámara' ? 'Hacer Foto con Cámara' : 'Seleccionar de la Galería';
   const png = valid ? await page.evaluate(([width, height]) => {
     const canvas = document.createElement('canvas');
@@ -43,7 +45,7 @@ async function choosePhoto(page: Page, source: 'cámara' | 'galería', valid = t
     ctx.fillStyle = '#fc0';
     ctx.fillRect(1, 1, 400, 300);
     return canvas.toDataURL('image/png').split(',')[1];
-  }, source === 'cámara' ? [800, 1600] : [1600, 800]) : null;
+  }, size ?? (source === 'cámara' ? [800, 1600] : [1600, 800])) : null;
   const pending = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: input, exact: true }).click();
   const chooser = await pending;
@@ -179,4 +181,175 @@ test('una sugerencia fuera de rango no se puede guardar', async ({ page }) => {
   await page.getByRole('button', { name: 'Guardar', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Nueva Toma' })).toBeVisible();
   expect(await readStoredReadings(page)).toEqual([]);
+});
+
+test('la carga inicial no puede sobrescribir una edición de la clave', async ({ page }) => {
+  await page.goto('/');
+  await configureSyntheticGeminiKey(page);
+  await page.evaluate(async url => {
+    const { db } = await import(url) as typeof import('../../src/services/db');
+    const get = db.settings.get;
+    const pending = new Promise<void>(resolve => window.addEventListener('test:load-key', () => resolve(), { once: true }));
+    Reflect.set(db.settings, 'get', async (key: string) => {
+      await pending;
+      return get.call(db.settings, key);
+    });
+  }, '/src/services/db.ts');
+  await page.getByRole('button', { name: 'Configurar Clave API de Gemini' }).click();
+  await expect(keyInput(page)).toBeDisabled();
+  await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
+  await page.getByRole('button', { name: 'Configurar Clave API de Gemini' }).click();
+  await expect(keyInput(page)).toBeDisabled();
+  await page.evaluate(() => window.dispatchEvent(new Event('test:load-key')));
+  await expect(keyInput(page)).toHaveValue('clave-sintetica-evolucion');
+  await expect(keyInput(page)).toBeEnabled();
+});
+
+test('si falla leer la clave no arranca un análisis y ofrece configuración', async ({ page }) => {
+  const gemini = await routeGemini(page, denied);
+  await page.goto('/');
+  await configureSyntheticGeminiKey(page);
+  await page.evaluate(() => {
+    const get = IDBObjectStore.prototype.get;
+    IDBObjectStore.prototype.get = function (...args: Parameters<typeof get>) {
+      if (this.name === 'settings' && args[0] === 'gemini_api_key') throw new Error('Lectura no disponible');
+      return get.apply(this, args);
+    };
+  });
+  await photoButton(page).click();
+  await expect(page.getByRole('heading', { name: 'Clave API Gemini' })).toBeVisible();
+  await expect(photoPicker(page)).toBeHidden();
+  expect(gemini.requestCount()).toBe(0);
+});
+
+test('si falla guardar o borrar la clave, IndexedDB conserva la anterior', async ({ page }) => {
+  const gemini = await routeGemini(page, denied);
+  await page.goto('/');
+  await configureSyntheticGeminiKey(page);
+  await page.getByRole('button', { name: 'Configurar Clave API de Gemini' }).click();
+  await expect(keyInput(page)).toHaveValue('clave-sintetica-evolucion');
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put;
+    const remove = IDBObjectStore.prototype.delete;
+    IDBObjectStore.prototype.put = function (...args: Parameters<typeof put>) {
+      if (this.name === 'settings' && args[0]?.key === 'gemini_api_key') throw new Error('Escritura no disponible');
+      return put.apply(this, args);
+    };
+    IDBObjectStore.prototype.delete = function (...args: Parameters<typeof remove>) {
+      if (this.name === 'settings' && args[0] === 'gemini_api_key') {
+        console.debug('__BORRADO__');
+        throw new Error('Borrado no disponible');
+      }
+      return remove.apply(this, args);
+    };
+  });
+  await keyInput(page).fill('clave-sintética-no-guardada');
+  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+  await expect(page.getByText('Error al guardar.')).toBeVisible();
+  const attemptedDelete = page.waitForEvent('console', {
+    predicate: message => message.text() === '__BORRADO__',
+  });
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('button', { name: 'Borrar' }).click();
+  await attemptedDelete;
+  await page.reload();
+  await page.getByRole('button', { name: 'Configurar Clave API de Gemini' }).click();
+  await expect(keyInput(page)).toHaveValue('clave-sintetica-evolucion');
+  expect(gemini.requestCount()).toBe(0);
+});
+
+test('un fallo sin detalle al probar la clave muestra el mensaje de recuperación', async ({ page }) => {
+  await page.goto('/');
+  await configureSyntheticGeminiKey(page);
+  await page.evaluate(() => {
+    const fetch = window.fetch;
+    window.fetch = (input, init) => typeof input === 'string' && input.startsWith('https://generativelanguage.googleapis.com/')
+      ? Promise.reject(new Error(''))
+      : fetch.call(window, input, init);
+  });
+  await page.getByRole('button', { name: 'Configurar Clave API de Gemini' }).click();
+  await page.getByRole('button', { name: 'Probar' }).click();
+  await expect(page.getByText('Error al verificar.')).toBeVisible();
+});
+
+test('la compresión conserva las dimensiones de una foto vertical pequeña', async ({ page }) => {
+  const gemini = await routeGemini(page, () => success());
+  await page.goto('/');
+  await configureSyntheticGeminiKey(page);
+  await acceptPrivacy(page);
+  await choosePhoto(page, 'cámara', true, [32, 48]);
+  await expect(page.getByLabel('Sistólica', { exact: true })).toHaveValue('132');
+  expect(gemini.images).toHaveLength(1);
+  const dimensions = await page.evaluate(async data => {
+    const img = new Image();
+    img.src = 'data:image/jpeg;base64,' + data;
+    await img.decode();
+    return [img.naturalWidth, img.naturalHeight];
+  }, gemini.images[0].data);
+  expect(dimensions).toEqual([32, 48]);
+});
+
+const compressionFailures = [
+  { at: 'canvas', expected: 'Could not get canvas 2d context' },
+  { at: 'blob', expected: 'Canvas to Blob conversion failed' },
+  { at: 'input', expected: 'Error al analizar la imagen con Gemini.' },
+  { at: 'output', expected: 'Error al analizar la imagen con Gemini.' },
+] as const;
+
+for (const { at, expected } of compressionFailures) {
+  test(`si falla la compresión (${at}), no envía la foto`, async ({ page }) => {
+    const gemini = await routeGemini(page, denied);
+    await page.goto('/');
+    await configureSyntheticGeminiKey(page);
+    await acceptPrivacy(page);
+    const png = await page.evaluate(at => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 16;
+      canvas.height = 8;
+      const encoded = canvas.toDataURL('image/png').split(',')[1];
+      if (at === 'canvas') Reflect.set(HTMLCanvasElement.prototype, 'getContext', () => null);
+      if (at === 'blob') HTMLCanvasElement.prototype.toBlob = callback => callback(null);
+      if (at === 'input' || at === 'output') {
+        const read = FileReader.prototype.readAsDataURL;
+        FileReader.prototype.readAsDataURL = function (blob) {
+          if (blob.type === (at === 'input' ? 'image/png' : 'image/jpeg')) {
+            this.dispatchEvent(new Event('error'));
+          } else {
+            read.call(this, blob);
+          }
+        };
+      }
+      return encoded;
+    }, at);
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Seleccionar de la Galería' }).click();
+    await (await chooser).setFiles({
+      name: 'tensiometro.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64'),
+    });
+    await expect(page.getByText(expected)).toBeVisible();
+    expect(gemini.requestCount()).toBe(0);
+    expect(await readStoredReadings(page)).toEqual([]);
+  });
+}
+
+test('cancelar el selector no envía y perder la clave antes de abrir un archivo vuelve a configuración', async ({ page }) => {
+  const gemini = await routeGemini(page, denied);
+  await page.goto('/');
+  await configureSyntheticGeminiKey(page);
+  await acceptPrivacy(page);
+  await page.locator('input[accept="image/*"]:not([capture])').dispatchEvent('change');
+  await expect(photoPicker(page)).toBeVisible();
+  await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
+  await expect(photoPicker(page)).toBeHidden();
+  expect(gemini.requestCount()).toBe(0);
+
+  await photoButton(page).click();
+  await expect(photoPicker(page)).toBeVisible();
+  await page.evaluate(async url => {
+    const { removeGeminiApiKey } = await import(url) as typeof import('../../src/services/settingsService');
+    await removeGeminiApiKey();
+  }, '/src/services/settingsService.ts');
+  await choosePhoto(page, 'galería');
+  await expect(page.getByRole('heading', { name: 'Clave API Gemini' })).toBeVisible();
+  expect(gemini.requestCount()).toBe(0);
 });

@@ -2,21 +2,21 @@ import { useState, useCallback } from 'react';
 import { BloodPressureReading, compressImage, analyzeBloodPressureImage } from '../services/geminiService';
 import { getGeminiApiKey } from '../services/settingsService';
 
+const PHOTO_NOTICE_VERSION = 'v2';
+
 export function useGeminiAI() {
   const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState(false);
   const [isPhotoModalOpen, setIsPhotoModalOpen] = useState(false);
   const [isAnalyzingPhoto, setIsAnalyzingPhoto] = useState(false);
 
-  const handlePhotoAndListClick = useCallback(async (onRequireApiKey?: () => void) => {
+  const handlePhotoAndListClick = useCallback(async (onRequireApiKey: () => void) => {
     const apiKey = await getGeminiApiKey();
     if (!apiKey) {
-      if (onRequireApiKey) {
-        onRequireApiKey();
-      }
+      onRequireApiKey();
       return;
     }
     const privacyAccepted = localStorage.getItem('tensia_privacy_accepted');
-    if (!privacyAccepted) {
+    if (privacyAccepted !== PHOTO_NOTICE_VERSION) {
       setIsPrivacyModalOpen(true);
       return;
     }
@@ -24,7 +24,7 @@ export function useGeminiAI() {
   }, []);
 
   const handlePrivacyAccepted = useCallback(() => {
-    localStorage.setItem('tensia_privacy_accepted', 'true');
+    localStorage.setItem('tensia_privacy_accepted', PHOTO_NOTICE_VERSION);
     setIsPrivacyModalOpen(false);
     setIsPhotoModalOpen(true);
   }, []);
@@ -34,18 +34,15 @@ export function useGeminiAI() {
       fileOrBlob: File | Blob,
       options: {
         onResult: (result: BloodPressureReading) => void;
-        onRequireApiKey?: () => void;
-        onError?: (errorMsg: string) => void;
+        onRequireApiKey: () => void;
+        onError: (errorMsg: string) => void;
       }
     ) => {
       setIsAnalyzingPhoto(true);
       try {
         const apiKey = await getGeminiApiKey();
         if (!apiKey) {
-          if (options.onRequireApiKey) {
-            options.onRequireApiKey();
-          }
-          setIsAnalyzingPhoto(false);
+          options.onRequireApiKey();
           return;
         }
         const compressedBase64 = await compressImage(fileOrBlob);
@@ -53,9 +50,7 @@ export function useGeminiAI() {
         options.onResult(result);
       } catch (err: any) {
         const message = err.message || 'Error al analizar la imagen con Gemini.';
-        if (options.onError) {
-          options.onError(message);
-        }
+        options.onError(message);
       } finally {
         setIsAnalyzingPhoto(false);
       }

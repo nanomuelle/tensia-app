@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../coverage/fixture';
 import type { Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { seedReadings } from './helpers/indexedDb';
@@ -25,6 +25,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('restaura preferencias y descarga un único PDF antes de cerrar el formulario', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-11-25T12:00:00Z') });
   await seedReadings(page, readings);
   await page.reload();
   let dialog = await openReport(page);
@@ -46,6 +47,14 @@ test('restaura preferencias y descarga un único PDF antes de cerrar el formular
   await expect(dialog.getByLabel('Semana del informe')).toHaveValue('2026-11-16');
   const downloads: string[] = [];
   page.on('download', file => downloads.push(file.suggestedFilename()));
+  await page.evaluate(() => {
+    const revoke = URL.revokeObjectURL;
+    URL.revokeObjectURL = url => {
+      revoke.call(URL, url);
+      console.debug('__PDF_LIBERADO__', url);
+    };
+  });
+  const cleanup = page.waitForEvent('console', { predicate: msg => msg.text().startsWith('__PDF_LIBERADO__ blob:') });
   const pending = page.waitForEvent('download');
   await dialog.getByRole('button', { name: 'Generar y descargar PDF' }).click();
   const download = await pending;
@@ -56,6 +65,8 @@ test('restaura preferencias y descarga un único PDF antes de cerrar el formular
   expect(pdf).toContain('(Fernando)');
   await expect(dialog).toHaveCount(0);
   expect(downloads).toEqual(['AMPA_2026-11-16_2026-11-22.pdf']);
+  await page.clock.fastForward(30_100);
+  expect((await cleanup).text()).toMatch(/^__PDF_LIBERADO__ blob:/);
   await expect(page.getByRole('button', { name: 'Compartir', exact: true })).toHaveCount(1);
 });
 
@@ -76,6 +87,11 @@ test('mantiene abierto el formulario sin datos, con campos incompletos o si fall
   await dialog.getByLabel('Medicación').fill('Sin medicación');
   await dialog.getByLabel('Tensiómetro').fill('AILE');
   await dialog.getByLabel('Brazo usado').selectOption('Izquierdo');
+  await dialog.getByLabel('Franjas incluidas').selectOption('morning-night');
+  await expect(generate).toBeDisabled();
+  await generate.evaluate(button => (button as HTMLButtonElement).form!.requestSubmit());
+  await expect(dialog.getByText('No hay lecturas para la semana y las franjas seleccionadas.')).toBeVisible();
+  await dialog.getByLabel('Franjas incluidas').selectOption('all');
   await page.evaluate(() => {
     URL.createObjectURL = () => { throw new Error('Fallo de descarga simulado'); };
   });

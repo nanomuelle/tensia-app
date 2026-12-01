@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../coverage/fixture';
 import { readFile } from 'node:fs/promises';
 import type { BloodPressureRecord } from '../../src/services/db';
 
@@ -15,16 +15,15 @@ test('el manifiesto de producción declara modo independiente e iconos de instal
 });
 
 test('los iconos declarados se sirven como PNG y no como el HTML de la app', async ({ request }) => {
-  const icons = await Promise.all(['pwa-192x192.png', 'pwa-512x512.png'].map(async name => {
+  for (const size of [192, 512]) {
+    const name = `pwa-${size}x${size}.png`;
     const response = await request.get(`/${name}`);
-    return { name, status: response.status(), type: response.headers()['content-type'], signature: (await response.body()).subarray(0, 8).toString('hex') };
-  }));
-  test.fail(icons.every(icon => icon.status === 200 && icon.type === 'text/html' && icon.signature === '3c21646f63747970'),
-    'Fallo conocido: los dos PNG no están en el build y Vite devuelve index.html.');
-  for (const { name, status, type, signature } of icons) {
-    expect.soft(status, name).toBe(200);
-    expect.soft(type, name).toMatch(/^image\/png\b/);
-    expect.soft(signature, name).toBe('89504e470d0a1a0a');
+    const body = await response.body();
+    expect(response.status(), name).toBe(200);
+    expect(response.headers()['content-type'], name).toMatch(/^image\/png\b/);
+    expect(body.subarray(0, 8).toString('hex'), name).toBe('89504e470d0a1a0a');
+    expect(body.subarray(12, 16).toString('ascii'), name).toBe('IHDR');
+    expect([body.readUInt32BE(16), body.readUInt32BE(20)], name).toEqual([size, size]);
   }
 });
 

@@ -51,8 +51,7 @@ export async function compressImage(fileOrBlob: File | Blob): Promise<string> {
             const reader2 = new FileReader();
             reader2.onload = () => {
               const dataUrl = reader2.result as string;
-              const base64 = dataUrl.split(',')[1] || dataUrl;
-              resolve(base64);
+              resolve(dataUrl.slice(dataUrl.indexOf(',') + 1));
             };
             reader2.onerror = (err) => reject(err);
             reader2.readAsDataURL(blob);

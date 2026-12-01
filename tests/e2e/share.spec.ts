@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../coverage/fixture';
 import { seedReadings } from './helpers/indexedDb';
 import type { BloodPressureRecord } from '../../src/services/db';
 
@@ -40,6 +40,31 @@ test('los dos accesos comparten solo las cinco últimas tomas y usan fechas loca
   await page.getByRole('button', { name: 'Compartir Historial', exact: true }).click();
   await expect.poll(() => payloads).toEqual([{ title: 'Tensia', text: summary }, { title: 'Tensia', text: summary }]);
   await expect(page.getByRole('button', { name: 'Compartir Historial' })).toBeHidden();
+});
+
+test('sin Web Share, el acceso solicita abrir un correo con el resumen', async ({ page, context }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'share', { value: undefined }));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Registrar Toma' }).click();
+  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+  await expect(page.getByText('120/80', { exact: true }).filter({ visible: true })).toBeVisible();
+
+  const cdp = await context.newCDPSession(page);
+  try {
+    await cdp.send('Page.enable');
+    const navigation = new Promise<string>(resolve => {
+      cdp.on('Page.frameRequestedNavigation', ({ url }) => {
+        if (url.startsWith('mailto:')) resolve(url);
+      });
+    });
+    await page.getByRole('button', { name: 'Compartir', exact: true }).click();
+    const url = new URL(await navigation);
+    expect(url.searchParams.get('subject')).toBe('Tensión');
+    expect(url.searchParams.get('body')).toContain('120/80 mmHg');
+    expect(page.url()).toMatch(/\/$/);
+  } finally {
+    await cdp.detach();
+  }
 });
 
 test('sin tomas bloquea PDF, Compartir y Backup, pero permite importar y abrir AMPA desde el menú', async ({ page }) => {

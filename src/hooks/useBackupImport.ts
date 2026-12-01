@@ -24,7 +24,8 @@ export function useBackupImport() {
   }, []);
 
   const handleImportJson = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const input = e.currentTarget;
+    const file = input.files?.[0];
     if (!file) return;
 
     const reader = new FileReader();
@@ -37,24 +38,20 @@ export function useBackupImport() {
       } catch (err: any) {
         alert(err.message || 'Error al procesar el archivo JSON.');
       } finally {
-        if (fileInputRef.current) {
-          fileInputRef.current.value = '';
-        }
+        input.value = '';
       }
     };
     reader.onerror = () => {
       alert('Error al leer el archivo.');
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
-      }
+      input.value = '';
     };
     reader.readAsText(file);
   }, []);
 
   const confirmAndExecuteImport = useCallback(
-    async (callbacks?: {
-      onSuccess?: (addedCount: number) => void | Promise<void>;
-      onError?: (err: any) => void;
+    async (callbacks: {
+      onSuccess: (addedCount: number) => void | Promise<void>;
+      onError: (err: Error) => void;
     }) => {
       if (!importAnalysis || importAnalysis.newValidRecords.length === 0) {
         setIsImportModalOpen(false);
@@ -63,15 +60,9 @@ export function useBackupImport() {
       setIsImporting(true);
       try {
         const addedCount = await persistImportedRecords(importAnalysis.newValidRecords);
-        if (callbacks?.onSuccess) {
-          await callbacks.onSuccess(addedCount);
-        }
+        await callbacks.onSuccess(addedCount);
       } catch (err: any) {
-        if (callbacks?.onError) {
-          callbacks.onError(err);
-        } else {
-          alert(err.message || 'Error al guardar las lecturas importadas.');
-        }
+        callbacks.onError(err);
       } finally {
         setIsImporting(false);
         setIsImportModalOpen(false);

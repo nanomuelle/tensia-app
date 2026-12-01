@@ -20,7 +20,7 @@ const fields = [
 const inputClass = 'block w-full rounded-lg border border-slate-300 bg-white p-2 mt-1';
 const buttonClass = 'rounded-lg bg-sky-700 px-4 py-2 text-white disabled:opacity-50';
 
-export function AmpaReportModal({ onClose, mode = 'ampa' }: { onClose: () => void; mode?: 'ampa' | 'history' }) {
+export function AmpaReportModal({ onClose, mode }: { onClose: () => void; mode: 'ampa' | 'history' }) {
   const isAmpa = mode === 'ampa';
   const dialog = useRef<HTMLDialogElement>(null);
   const [timeZone] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
@@ -83,11 +83,11 @@ export function AmpaReportModal({ onClose, mode = 'ampa' }: { onClose: () => voi
       const now = new Date();
       let pdf;
       if (isAmpa) {
-        const report = buildAmpaReport(readings, monday, timeZone, undefined, periods);
-        if (!report.sessions.length) {
+        if (!monday) {
           setMessage('No hay lecturas para la semana y las franjas seleccionadas.');
           return;
         }
+        const report = buildAmpaReport(readings, monday, timeZone, undefined, periods);
         pdf = renderAmpaPdf(report, clean, APP_NAME, now);
       } else {
         const selected = readingsInRange(dates, start, end);
