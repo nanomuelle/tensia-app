@@ -4,7 +4,6 @@ import { addDays, displayDate, isHigh, localClock, rounded } from './ampaReport.
 import type { AmpaReport } from './ampaReport.ts';
 import type { AmpaProfile } from './settingsService';
 
-const boldHighSessionMean = false;
 const days = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 const shortDays = ['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sá', 'Do'];
 const left = 14;
@@ -93,7 +92,7 @@ export function renderAmpaPdf(report: AmpaReport, profile: AmpaProfile, appName:
       `${pressure(session.average)} (n=${session.usedCount})`,
       visible.filter(Boolean).map((v, i) => String(v.pulse) + mark(i)).join(' / '),
     ], sessionWidths, [false, false, ...visible.map(v => !!v && isHigh(v.systolic, v.diastolic)),
-      boldHighSessionMean && isHigh(session.average.systolic, session.average.diastolic)],
+      false],
       sessionHeight, left + dateWidth);
   }
   finishDateBlock();

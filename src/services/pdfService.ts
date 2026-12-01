@@ -24,12 +24,12 @@ export function renderReadingsPdf(
   const left = 14;
   const widths = [32, 22, 27, 36, 36, 29];
   const height = 7;
-  function text(value: string, x: number, baseline: number, size = 9, bold = false) {
+  function text(value: string, x: number, baseline: number, size: number, bold = false) {
     doc.setFont('helvetica', bold ? 'bold' : 'normal');
     doc.setFontSize(size);
     doc.text(value, x, baseline);
   }
-  function row(values: string[], firstColumn = 0, bold = false) {
+  function row(values: string[], firstColumn: number, bold = false) {
     let x = left + (firstColumn ? widths[0] : 0);
     doc.setDrawColor(170);
     doc.setLineWidth(0.2);

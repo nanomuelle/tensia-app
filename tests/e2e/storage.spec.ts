@@ -1,13 +1,16 @@
 import { expect, test } from '../coverage/fixture';
 import type { Page } from '@playwright/test';
 
-type Permission = 'granted' | 'denied' | 'exception' | 'unsupported' | 'already-granted' | 'no-api';
+type Permission = 'granted' | 'denied' | 'exception' | 'unsupported' | 'already-granted' | 'no-api' | 'query-error';
 
 async function simulatePermission(page: Page, state: Permission) {
   await page.addInitScript(mode => {
     const storage = navigator.storage;
     Object.defineProperty(storage, 'persisted', {
-      value: mode === 'no-api' ? undefined : async () => mode === 'already-granted',
+      value: mode === 'no-api' ? undefined : async () => {
+        if (mode === 'query-error') throw new Error('No se puede consultar el permiso');
+        return mode === 'already-granted';
+      },
     });
     Object.defineProperty(storage, 'persist', {
       value: mode === 'unsupported' || mode === 'no-api' ? undefined : async () => {
@@ -64,7 +67,7 @@ test('cerrar el aviso mantiene el descarte al recargar', async ({ page }) => {
   expect(await page.evaluate(() => localStorage.getItem('tensia_dismiss_persistence_banner'))).toBe('true');
 });
 
-for (const state of ['already-granted', 'no-api'] as const) {
+for (const state of ['already-granted', 'no-api', 'query-error'] as const) {
   test(`el registro no depende de mostrar el aviso: ${state}`, async ({ page }) => {
     await simulatePermission(page, state);
     await page.goto('/');
@@ -72,5 +75,7 @@ for (const state of ['already-granted', 'no-api'] as const) {
     await page.getByRole('button', { name: 'Guardar', exact: true }).click();
     await expect(page.getByText('120/80', { exact: true }).filter({ visible: true })).toBeVisible();
     await expect(banner(page)).toBeHidden();
+    await page.reload();
+    await expect(page.getByText('120/80', { exact: true }).filter({ visible: true })).toBeVisible();
   });
 }

@@ -192,6 +192,23 @@ test('selecciona la semana actual con datos o la más próxima, priorizando la p
   assert.equal(closestAmpaWeek([], '2026-11-16'), '');
 });
 
+test('si dos semanas equidistan, prioriza la anterior incluso si llega segunda', () => {
+  assert.equal(closestAmpaWeek(['2026-11-16', '2026-11-02'], '2026-11-12'), '2026-11-02');
+});
+
+test('las sesiones de la misma hora local desempatan por instante e identificador', () => {
+  const items = [
+    { ...reading(1, '2026-11-16T08:00:15Z', 'Noche'), id: undefined },
+    { ...reading(4, '2026-11-16T08:00:15Z', 'Tarde'), id: undefined },
+    reading(3, '2026-11-16T08:00:15Z', 'Noche'),
+    reading(6, '2026-11-16T08:00:15.800Z', 'Mañana'),
+  ];
+  const result = buildAmpaReport(items, monday, zone, undefined, 'morning-night');
+  assert.deepEqual(result.sessions.map(s => s.period), ['Noche', 'Noche', 'Mañana']);
+  const all = buildAmpaReport(items, monday, zone);
+  assert.deepEqual(all.sessions.map(s => s.period), ['Noche', 'Tarde', 'Noche', 'Mañana']);
+});
+
 test('las semanas disponibles usan las franjas elegidas y el inicio local de la sesión', () => {
   const items = [
     reading(1, '2026-11-22T22:55Z'),
@@ -201,6 +218,36 @@ test('las semanas disponibles usan las franjas elegidas y el inicio local de la 
   assert.deepEqual(availableAmpaWeeks(items, zone, 'all'), ['2026-11-30', '2026-11-16']);
   assert.deepEqual(availableAmpaWeeks(items, zone, 'morning-night'), ['2026-11-16']);
   assert.deepEqual(availableAmpaWeeks(items.slice(2), zone, 'morning-night'), []);
+});
+
+test('AMPA no incluye sesiones fuera de semana y un informe solo de tarde no atribuye media semanal', () => {
+  const input = [
+    reading(9, '2026-11-23T12:00:00Z', 'Tarde'),
+    reading(7, '2026-11-16T12:00:00Z', 'Tarde'),
+    reading(8, '2026-11-15T12:00:00Z', 'Tarde'),
+  ];
+  const result = buildAmpaReport(input, monday, zone);
+  assert.deepEqual(result.sessions.flatMap(session => session.items.map(r => r.id)), [7]);
+  assert.equal(result.morningNight.average, null);
+  const text = pdfText(renderAmpaPdf(result, profile, 'Tensia', now).bytes);
+  assert.match(text, /Lecturas registradas: 1 en 1 sesiones/);
+  assert.doesNotMatch(text, /La media semanal/);
+  const normal = buildAmpaReport([{ ...input[1], period: 'Mañana', systolic: 120, diastolic: 79 }], monday, zone);
+  assert.match(pdfText(renderAmpaPdf(normal, profile, 'Tensia', now).bytes), /dentro del límite/);
+});
+
+test('ordena las lecturas de un mismo instante antes de determinar la primera de la sesión', async () => {
+  const { localReadings } = await import('../src/services/pdfService.ts');
+  const timestamp = '2026-11-16T08:00:00Z';
+  const items = [
+    { ...reading(4, timestamp), systolic: 124 },
+    { ...reading(0, timestamp), id: undefined, systolic: 121 },
+    { ...reading(2, timestamp), systolic: 122 },
+  ];
+  assert.deepEqual(localReadings(items, zone).map(row => row.systolic), [121, 122, 124]);
+  const report = buildAmpaReport(items, monday, zone);
+  assert.deepEqual(report.sessions[0].items.map(row => row.systolic), [121, 122, 124]);
+  assert.equal(report.sessions[0].average.systolic, 123);
 });
 
 test('PDF general filtra fechas locales inclusivas y repite la cabecera al paginar', async () => {
