@@ -29,6 +29,10 @@
 | Fallo al cargar el historial del informe: no debe generar un PDF incompleto. | Tarea 4, fallo de lectura del historial. |
 | Icono inválido servido con HTTP 200: no debe pasar como imagen de instalación. | Tarea 5, firma PNG y dimensiones reales. |
 
+## Estado de ejecución
+
+El control automático de cobertura aprobó en `test/evolucion-foto`: 886/886 líneas, 970/970 sentencias, 243/243 funciones y 462/462 ramas, con 31 pruebas de Node, 60 E2E y 3 PWA correctas. También pasaron las 3 pruebas del verificador. El cierre funcional sigue pendiente de las [comprobaciones en dispositivo real](../../desarrollo/matriz-cobertura.md#comprobaciones-en-dispositivo-pendientes).
+
 ## Línea base y reparto
 
 Auditoría del worktree: 844/893 líneas, 918/978 sentencias, 222/242 funciones y 420/488 ramas. Node: 27/27. E2E: 30 casos anteriores correctos; de la evolución de foto, un caso correcto, dos regresiones reproducidas y dos casos de una función futura. PWA: 2 pruebas correctas y fallo conocido de iconos. Es una referencia, no un número a fijar en el código. Las tareas 2–5 son bloques revisables por separado; comparten únicamente la medición de la tarea 1 y las pruebas de los flujos que ya existen.

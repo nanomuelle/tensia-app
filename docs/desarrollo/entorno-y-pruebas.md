@@ -16,7 +16,7 @@ Tensia usa React, TypeScript, Vite y Tailwind CSS. La entrada es [`src/main.tsx`
 
 ## Cobertura
 
-El informe combinado se guarda en `coverage/coverage-final.json`. Para consultar los huecos sin tratar la ejecución como un control de entrega, usa `npm run test:coverage -- --report-only`. El build instrumentado de PWA es temporal y no reemplaza `dist/`.
+Consulta la [matriz de verificación funcional](matriz-cobertura.md) para ver qué aserciones y verificaciones manuales corresponden a cada flujo. El informe combinado se guarda en `coverage/coverage-final.json`. Para consultar los huecos sin tratar la ejecución como un control de entrega, usa `npm run test:coverage -- --report-only`. El build instrumentado de PWA es temporal y no reemplaza `dist/`.
 
 La especificación de la futura función **Foto sin conexión** se conserva en `tests/future/`. Para ejecutarla de forma explícita, usa `npx playwright test --config=playwright.future.config.ts`. Sus casos no forman parte de la suite del producto actual.
 
