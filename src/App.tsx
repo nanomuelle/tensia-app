@@ -96,8 +96,11 @@ export default function App() {
       },
       onRequireApiKey: openApiKeyModal,
       onError: (msg) => {
+        handleOpenNewModal();
+        setSystolic('');
+        setDiastolic('');
+        setPulse('');
         setErrorMsg(msg);
-        setIsModalOpen(true);
       },
     });
   }

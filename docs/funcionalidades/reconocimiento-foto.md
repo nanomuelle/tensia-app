@@ -5,7 +5,7 @@
 1. Abre **Foto y listo**. Si no hay clave de Gemini, se abre su configuración; el botón con icono de llave permite volver a ella. Se puede probar la clave mediante una solicitud a Gemini.
 2. La primera vez que se accede con clave, o si cambió la versión del aviso, hay que aceptar el aviso de privacidad que explica el envío de la foto a Google. Cancelar no abre el selector. Tras aceptar, se puede tomar una foto o elegir una imagen de la galería; las opciones efectivas dependen del navegador y dispositivo.
 3. La app comprime la imagen en el navegador (JPEG, lado mayor de hasta 1024 px) y la envía a Gemini. En caso de éxito, abre el formulario con sistólica, diastólica, pulso, hora actual y una nota de captura. Verifica las cifras y pulsa **Guardar** si son correctas: recibir un resultado no crea una toma por sí solo.
-4. Si falla la preparación de la imagen, la solicitud o la interpretación de la respuesta, se muestra un error en el formulario. Siempre se puede introducir la lectura manualmente.
+4. Si falla la preparación de la imagen, la solicitud o la interpretación de la respuesta, se abre una toma nueva con el error y las tres cifras vacías para introducirlas manualmente. No se reutiliza el estado de una edición anterior.
 
 ## Reglas y datos
 
