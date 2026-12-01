@@ -14,5 +14,5 @@ El análisis requiere conexión. El navegador envía a Google la imagen comprimi
 ## Código y verificación
 
 - [Configuración de clave](../../src/components/ApiKeyModal.tsx), [aviso de privacidad](../../src/components/PrivacyModal.tsx), [selector](../../src/components/PhotoCaptureModal.tsx), [hook de clave](../../src/hooks/useApiKey.ts), [flujo](../../src/hooks/useGeminiAI.ts) y [solicitud a Gemini](../../src/services/geminiService.ts).
-- [Pruebas del servicio](../../tests/gemini.test.ts): solicitudes y errores con `fetch` simulado. [Pruebas de navegador](../../tests/e2e/photo.spec.ts): clave, consentimiento, compresión en JPEG, recuperación ante errores y guardado explícito. No contactan a Google.
+- [Pruebas del servicio](../../tests/gemini.test.ts): solicitudes y errores con `fetch` simulado. [Pruebas de navegador](../../tests/e2e/photo.spec.ts): clave y errores de persistencia, consentimiento, compresión en JPEG y sus errores, recuperación y guardado explícito. Las regresiones de aviso y edición están en [R1](../../tests/e2e/evolution-r1.spec.ts) y [R2](../../tests/e2e/evolution-r2.spec.ts). No contactan a Google.
 - **Comprobación manual:** abrir cámara y galería nativas en un móvil. Si se prueba una solicitud real, usar solo una imagen sintética sin información identificable.
